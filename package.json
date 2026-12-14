@@ -1,0 +1,14 @@
+{
+  "name": "futes-dts-attendance",
+  "version": "1.0.0",
+  "description": "Class attendance system for FUTES Department of Data Science",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node seed.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "pdfkit": "^0.21.0"
+  }
+}

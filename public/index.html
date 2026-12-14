@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FUTES DTS Class Attendance</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="page-wrapper">
+    <section class="attendance-card">
+      <div class="top-bar"></div>
+
+      <header class="card-header">
+        <div class="header-top">
+          <span class="badge">FUTES • DTS</span>
+          <span class="status-pill"><span class="dot"></span> Sign-In Open</span>
+        </div>
+        <h1>FUTES DTS Class Attendance</h1>
+        <p class="meta">Enter your Reg/Matric Number to verify your profile and mark attendance.</p>
+      </header>
+
+      <div id="enrolled-banner" class="feedback-banner hidden">
+        <span id="enrolled-summary"></span>
+        <button type="button" id="change-student-btn" class="link-btn">Change / Re-enroll</button>
+      </div>
+
+      <div id="feedback-banner" class="feedback-banner hidden"></div>
+
+      <form id="attendance-form" class="attendance-form">
+        <div class="field-row">
+          <div class="field">
+            <label for="matric-no">Reg Number / Matric Number</label>
+            <input
+              type="text"
+              id="matric-no"
+              name="matricNo"
+              placeholder="e.g. 2026100001AA"
+              required
+              autocomplete="off"
+            />
+            <span id="lookup-hint" class="hint">Type your Reg/Matric No. to auto-fill name</span>
+          </div>
+
+          <div class="field">
+            <label for="session-type">Session Type</label>
+            <select id="session-type" name="sessionType" required>
+              <option value="" disabled selected>Select session</option>
+              <option value="Lecture">Lecture</option>
+              <option value="Practical">Practical</option>
+              <option value="Tutorial">Tutorial</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="full-name">Full Name</label>
+          <input
+            type="text"
+            id="full-name"
+            name="fullName"
+            placeholder="Your full name"
+            required
+          />
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="course">Course (100 Level)</label>
+            <select id="course" name="course" required>
+              <option value="" disabled selected>Select 100-level course</option>
+              <option value="GST 111 - Communication in English">GST 111 - Communication in English</option>
+              <option value="COS 101 - Introduction to Computing Sciences">COS 101 - Introduction to Computing Sciences</option>
+              <option value="MTH 101 - Elementary Mathematics I">MTH 101 - Elementary Mathematics I</option>
+              <option value="STA 111 - Descriptive Statistics">STA 111 - Descriptive Statistics</option>
+              <option value="PHY 101 - General Physics I">PHY 101 - General Physics I</option>
+              <option value="PHY 107 - General Practical Physics I">PHY 107 - General Practical Physics I</option>
+              <option value="FUTES-DTS 101 - Foundations of Data Science">FUTES-DTS 101 - Foundations of Data Science</option>
+              <option value="FUTES-CSC 131 - Introduction to Hardware Maintenance">FUTES-CSC 131 - Introduction to Hardware Maintenance</option>
+              <option value="GST 103 - Nigerian Peoples and Culture">GST 103 - Nigerian Peoples and Culture</option>
+              <option value="FUTES-COS 105 - PC Software Application">FUTES-COS 105 - PC Software Application</option>
+              <option value="PHY 103 - General Physics II">PHY 103 - General Physics II</option>
+            </select>
+          </div>
+
+          <div class="field" id="pin-field-wrapper">
+            <label for="class-pin">Class PIN</label>
+            <input
+              type="text"
+              id="class-pin"
+              name="classPin"
+              placeholder="Enter PIN given in class"
+              autocomplete="off"
+            />
+            <span class="hint">Ask your class rep for today's session PIN</span>
+          </div>
+        </div>
+
+        <label class="confirm-row" for="confirm-check">
+          <input type="checkbox" id="confirm-check" required />
+          <span>I confirm that I am physically present in class for this session.</span>
+        </label>
+
+        <button type="submit" id="submit-btn" class="submit-btn">Mark Attendance</button>
+      </form>
+
+      <footer class="card-footer">
+        Department of Data Science • Federal University of Technology and Environmental Sciences, Iyin-Ekiti
+      </footer>
+    </section>
+
+    <section class="log-card">
+      <div class="log-header">
+        <div>
+          <h2>Today's Signed-In List</h2>
+          <p id="log-subtitle" class="log-sub">Loading records...</p>
+        </div>
+
+        <div class="log-actions">
+          <select id="course-filter" aria-label="Filter by course">
+            <option value="">All Courses</option>
+            <option value="GST 111 - Communication in English">GST 111</option>
+            <option value="COS 101 - Introduction to Computing Sciences">COS 101</option>
+            <option value="MTH 101 - Elementary Mathematics I">MTH 101</option>
+            <option value="STA 111 - Descriptive Statistics">STA 111</option>
+            <option value="PHY 101 - General Physics I">PHY 101</option>
+            <option value="PHY 107 - General Practical Physics I">PHY 107</option>
+            <option value="FUTES-DTS 101 - Foundations of Data Science">FUTES-DTS 101</option>
+            <option value="FUTES-CSC 131 - Introduction to Hardware Maintenance">FUTES-CSC 131</option>
+            <option value="GST 103 - Nigerian Peoples and Culture">GST 103</option>
+            <option value="FUTES-COS 105 - PC Software Application">FUTES-COS 105</option>
+            <option value="PHY 103 - General Physics II">PHY 103</option>
+          </select>
+          <a id="export-csv-btn" class="export-btn" href="/api/attendance/export">Export CSV</a>
+          <a id="export-pdf-btn" class="export-btn" href="/api/attendance/pdf">Download PDF</a>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Reg / Matric No.</th>
+              <th>Full Name</th>
+              <th>Course</th>
+              <th>Session</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="attendance-tbody">
+            <tr>
+              <td colspan="5" class="empty-cell">No students signed in yet today.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="enroll-section" class="attendance-card">
+      <header class="card-header">
+        <h2>Student Enrollment</h2>
+        <p class="meta">New to the roster? Enroll once so your name auto-fills during attendance.</p>
+      </header>
+
+      <form id="enroll-form">
+        <div>
+          <label for="enroll-reg-no">Reg / Matric Number</label>
+          <input type="text" id="enroll-reg-no" placeholder="e.g. 2026100001AA" required />
+        </div>
+        <div>
+          <label for="enroll-full-name">Full Name</label>
+          <input type="text" id="enroll-full-name" placeholder="Surname Firstname Middlename" required />
+        </div>
+        <div>
+          <label for="enroll-department">Department</label>
+          <input type="text" id="enroll-department" value="Data Science" required />
+        </div>
+        <button type="submit">Enroll Student</button>
+      </form>
+      <p id="enroll-status"></p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
