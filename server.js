@@ -390,7 +390,9 @@ app.post('/api/sessions', requireLecturer, async (req, res) => {
 
 app.get('/api/sessions', requireLecturer, async (req, res) => {
   const rows = await queryAll(
-    `SELECT s.id, s.session_type, s.pin, s.radius_m, s.is_open, s.expires_at, s.created_at,
+    `SELECT s.id, s.session_type, s.pin, s.radius_m, s.is_open, s.expires_at, s.ended_at, s.created_at,
+            CASE WHEN s.is_open = 1 THEN s.lat ELSE NULL END AS lat,
+            CASE WHEN s.is_open = 1 THEN s.lng ELSE NULL END AS lng,
             (c.code || ' - ' || c.title) AS course_label
      FROM sessions s
      LEFT JOIN courses c ON c.id = s.course_id
