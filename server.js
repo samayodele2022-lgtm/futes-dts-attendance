@@ -534,6 +534,7 @@ app.post('/api/students', createRateLimiter(60 * 1000, 15), async (req, res) => 
       'SELECT reg_no, full_name, department FROM students WHERE UPPER(reg_no) = ?',
       [cleanRegNo]
     );
+      if (existing) {
 
       const boundRow = await queryOne(
         'SELECT device_id_hash, device_reset_by_lecturer FROM students WHERE UPPER(reg_no) = ?',
@@ -583,7 +584,7 @@ app.post('/api/students', createRateLimiter(60 * 1000, 15), async (req, res) => 
   } catch (err) {
     console.error('Student create error:', err);
     return res.status(500).json({ error: 'Database error while enrolling student.', detail: err?.code || err?.message || String(err) });
-  }
+}
 });
 
 app.get('/api/faculties', async (req, res) => {
