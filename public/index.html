@@ -17,45 +17,139 @@
 </head>
 <body>
   <main class="page-wrapper">
-    <section class="attendance-card">
+    <section id="role-gate" class="attendance-card">
       <div class="top-bar"></div>
-
       <header class="card-header">
         <div class="header-top">
           <span class="badge">FUTES</span>
-          <span class="status-pill"><span class="dot"></span> Sign-In Open</span>
+          <span class="status-pill"><span class="dot"></span> Portal Gate</span>
         </div>
-        <h1>FUTES Class Attendance</h1>
-        <p class="meta">Enter your Reg/Matric Number to verify your profile and mark attendance.</p>
+        <h1>Choose How to Sign In</h1>
+        <p class="meta">Select your portal to continue to FUTES Class Attendance.</p>
       </header>
-
-      <div id="enrolled-banner" class="feedback-banner hidden">
-        <span id="enrolled-summary"></span>
-        <button type="button" id="edit-courses-btn" class="link-btn">My Courses</button>
-        <button type="button" id="change-student-btn" class="link-btn">Change / Re-enroll</button>
+      <div class="field-row" style="padding: 0 24px 24px;">
+        <button id="choose-student-btn" type="button" class="submit-btn">Sign In as Student</button>
+        <button id="choose-lecturer-btn" type="button" class="link-btn">Sign In as Lecturer</button>
       </div>
+    </section>
 
-      <div id="feedback-banner" class="feedback-banner hidden"></div>
+    <div id="student-portal" class="hidden">
+      <section class="attendance-card">
+        <div class="top-bar"></div>
 
-      <form id="attendance-form" class="attendance-form">
-        <div class="field-row">
-          <div class="field">
-            <label for="matric-no">Reg Number / Matric Number</label>
-            <input
-              type="text"
-              id="matric-no"
-              name="matricNo"
-              placeholder="e.g. 2026100001AA"
-              required
-              autocomplete="off"
-            />
-            <span id="lookup-hint" class="hint">Type your Reg/Matric No. to auto-fill name</span>
+        <header class="card-header">
+          <div class="header-top">
+            <span class="badge">FUTES</span>
+            <span class="status-pill"><span class="dot"></span> Sign-In Open</span>
+          </div>
+          <h1>FUTES Class Attendance</h1>
+          <p class="meta">Enter your Reg/Matric Number to verify your profile and mark attendance.</p>
+          <p class="meta">
+            <button type="button" id="switch-role-btn" class="link-btn">Switch Role</button>
+          </p>
+        </header>
+
+        <div id="enrolled-banner" class="feedback-banner hidden">
+          <span id="enrolled-summary"></span>
+          <button type="button" id="edit-courses-btn" class="link-btn">My Courses</button>
+          <button type="button" id="change-student-btn" class="link-btn">Change / Re-enroll</button>
+        </div>
+
+        <div id="feedback-banner" class="feedback-banner hidden"></div>
+
+        <form id="attendance-form" class="attendance-form">
+          <div class="field-row">
+            <div class="field">
+              <label for="matric-no">Reg Number / Matric Number</label>
+              <input
+                type="text"
+                id="matric-no"
+                name="matricNo"
+                placeholder="e.g. 2026100001AA"
+                required
+                autocomplete="off"
+              />
+              <span id="lookup-hint" class="hint">Type your Reg/Matric No. to auto-fill name</span>
+            </div>
+
+            <div class="field">
+              <label for="session-type">Session Type</label>
+              <select id="session-type" name="sessionType" required>
+                <option value="" disabled selected>Select session</option>
+                <option value="Lecture">Lecture</option>
+                <option value="Practical">Practical</option>
+                <option value="Tutorial">Tutorial</option>
+              </select>
+            </div>
           </div>
 
           <div class="field">
-            <label for="session-type">Session Type</label>
-            <select id="session-type" name="sessionType" required>
-              <option value="" disabled selected>Select session</option>
+            <label for="full-name">Full Name</label>
+            <input
+              type="text"
+              id="full-name"
+              name="fullName"
+              placeholder="Your full name"
+              required
+            />
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="course">Course</label>
+              <select id="course" name="course" required>
+                <option value="" disabled selected>Select course</option>
+                <option value="GST 111 - Communication in English">GST 111 - Communication in English</option>
+                <option value="COS 101 - Introduction to Computing Sciences">COS 101 - Introduction to Computing Sciences</option>
+                <option value="MTH 101 - Elementary Mathematics I">MTH 101 - Elementary Mathematics I</option>
+                <option value="STA 111 - Descriptive Statistics">STA 111 - Descriptive Statistics</option>
+                <option value="PHY 101 - General Physics I">PHY 101 - General Physics I</option>
+                <option value="PHY 107 - General Practical Physics I">PHY 107 - General Practical Physics I</option>
+                <option value="FUTES-DTS 101 - Foundations of Data Science">FUTES-DTS 101 - Foundations of Data Science</option>
+                <option value="FUTES-CSC 131 - Introduction to Hardware Maintenance">FUTES-CSC 131 - Introduction to Hardware Maintenance</option>
+                <option value="GST 103 - Nigerian Peoples and Culture">GST 103 - Nigerian Peoples and Culture</option>
+                <option value="FUTES-COS 105 - PC Software Application">FUTES-COS 105 - PC Software Application</option>
+                <option value="PHY 103 - General Physics II">PHY 103 - General Physics II</option>
+              </select>
+              <span id="course-source-hint" class="hint">Showing default courses (save My Courses below to filter)</span>
+            </div>
+
+            <div class="field" id="pin-field-wrapper">
+              <label for="class-pin">Class PIN</label>
+              <input
+                type="text"
+                id="class-pin"
+                name="classPin"
+                placeholder="Enter PIN given in class"
+                autocomplete="off"
+              />
+              <span class="hint">Ask your class rep for today's session PIN</span>
+            </div>
+          </div>
+
+          <label class="confirm-row" for="confirm-check">
+            <input type="checkbox" id="confirm-check" required />
+            <span>I confirm that I am physically present in class for this session.</span>
+          </label>
+
+          <button type="submit" id="submit-btn" class="submit-btn">Mark Attendance</button>
+        </form>
+
+        <footer class="card-footer">
+          Federal University of Technology and Environmental Sciences, Iyin-Ekiti
+        </footer>
+      </section>
+
+      <section class="log-card" id="stats-card" aria-label="Student Attendance Stats">
+        <div class="log-header">
+          <div>
+            <h2>Student Stats</h2>
+            <p id="stats-subtitle" class="log-sub">Today's turnout &amp; participation</p>
+          </div>
+
+          <div class="log-actions">
+            <select id="session-filter" aria-label="Filter stats by session type">
+              <option value="">All Sessions</option>
               <option value="Lecture">Lecture</option>
               <option value="Practical">Practical</option>
               <option value="Tutorial">Tutorial</option>
@@ -63,229 +157,156 @@
           </div>
         </div>
 
-        <div class="field">
-          <label for="full-name">Full Name</label>
-          <input
-            type="text"
-            id="full-name"
-            name="fullName"
-            placeholder="Your full name"
-            required
-          />
+        <div class="stats-kpi-grid">
+          <div class="stat-box">
+            <span class="stat-label">Unique Students</span>
+            <strong class="stat-value" id="stat-unique-students">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Total Check-Ins</span>
+            <strong class="stat-value" id="stat-total-checkins">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Active Courses</span>
+            <strong class="stat-value" id="stat-courses-active">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Attendance Rate</span>
+            <strong class="stat-value" id="stat-attendance-rate">0%</strong>
+          </div>
         </div>
 
-        <div class="field-row">
-          <div class="field">
-            <label for="course">Course</label>
-            <select id="course" name="course" required>
-              <option value="" disabled selected>Select course</option>
-              <option value="GST 111 - Communication in English">GST 111 - Communication in English</option>
-              <option value="COS 101 - Introduction to Computing Sciences">COS 101 - Introduction to Computing Sciences</option>
-              <option value="MTH 101 - Elementary Mathematics I">MTH 101 - Elementary Mathematics I</option>
-              <option value="STA 111 - Descriptive Statistics">STA 111 - Descriptive Statistics</option>
-              <option value="PHY 101 - General Physics I">PHY 101 - General Physics I</option>
-              <option value="PHY 107 - General Practical Physics I">PHY 107 - General Practical Physics I</option>
-              <option value="FUTES-DTS 101 - Foundations of Data Science">FUTES-DTS 101 - Foundations of Data Science</option>
-              <option value="FUTES-CSC 131 - Introduction to Hardware Maintenance">FUTES-CSC 131 - Introduction to Hardware Maintenance</option>
-              <option value="GST 103 - Nigerian Peoples and Culture">GST 103 - Nigerian Peoples and Culture</option>
-              <option value="FUTES-COS 105 - PC Software Application">FUTES-COS 105 - PC Software Application</option>
-              <option value="PHY 103 - General Physics II">PHY 103 - General Physics II</option>
+        <div class="stats-chart-panel">
+          <div class="stats-chart-head">
+            <h3 class="stats-heading">Course Turnout Chart</h3>
+            <span class="hint">Share % of total check-ins</span>
+          </div>
+          <div id="stats-chart-wrap" class="stats-chart-wrap">
+            <p class="hint">No attendance chart data yet.</p>
+          </div>
+        </div>
+
+        <div class="stats-breakdown">
+          <div>
+            <h3 class="stats-heading">By Course</h3>
+            <ul class="stats-list" id="stats-by-course">
+              <li class="hint">No course stats yet.</li>
+            </ul>
+          </div>
+          <div>
+            <h3 class="stats-heading">Top Check-Ins</h3>
+            <ul class="stats-list" id="stats-top-students">
+              <li class="hint">No student stats yet.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="log-card">
+        <div class="log-header">
+          <div>
+            <h2>Today's Signed-In List</h2>
+            <p id="log-subtitle" class="log-sub">Loading records...</p>
+          </div>
+
+          <div class="log-actions">
+            <select id="course-filter" aria-label="Filter by course">
+              <option value="">All Courses</option>
+              <option value="GST 111 - Communication in English">GST 111</option>
+              <option value="COS 101 - Introduction to Computing Sciences">COS 101</option>
+              <option value="MTH 101 - Elementary Mathematics I">MTH 101</option>
+              <option value="STA 111 - Descriptive Statistics">STA 111</option>
+              <option value="PHY 101 - General Physics I">PHY 101</option>
+              <option value="PHY 107 - General Practical Physics I">PHY 107</option>
+              <option value="FUTES-DTS 101 - Foundations of Data Science">FUTES-DTS 101</option>
+              <option value="FUTES-CSC 131 - Introduction to Hardware Maintenance">FUTES-CSC 131</option>
+              <option value="GST 103 - Nigerian Peoples and Culture">GST 103</option>
+              <option value="FUTES-COS 105 - PC Software Application">FUTES-COS 105</option>
+              <option value="PHY 103 - General Physics II">PHY 103</option>
             </select>
-            <span id="course-source-hint" class="hint">Showing default courses (save My Courses below to filter)</span>
-          </div>
-
-          <div class="field" id="pin-field-wrapper">
-            <label for="class-pin">Class PIN</label>
-            <input
-              type="text"
-              id="class-pin"
-              name="classPin"
-              placeholder="Enter PIN given in class"
-              autocomplete="off"
-            />
-            <span class="hint">Ask your class rep for today's session PIN</span>
+            <a id="export-csv-btn" class="export-btn" href="/api/attendance/export">Export CSV</a>
+            <a id="export-pdf-btn" class="export-btn" href="/api/attendance/pdf">Download PDF</a>
           </div>
         </div>
 
-        <label class="confirm-row" for="confirm-check">
-          <input type="checkbox" id="confirm-check" required />
-          <span>I confirm that I am physically present in class for this session.</span>
-        </label>
-
-        <button type="submit" id="submit-btn" class="submit-btn">Mark Attendance</button>
-      </form>
-
-      <footer class="card-footer">
-        Federal University of Technology and Environmental Sciences, Iyin-Ekiti
-      </footer>
-    </section>
-
-    <section class="log-card" id="stats-card" aria-label="Student Attendance Stats">
-      <div class="log-header">
-        <div>
-          <h2>Student Stats</h2>
-          <p id="stats-subtitle" class="log-sub">Today's turnout &amp; participation</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reg / Matric No.</th>
+                <th>Full Name</th>
+                <th>Course</th>
+                <th>Session</th>
+                <th>Time</th>
+              </tr>
+            </thead>
+            <tbody id="attendance-tbody">
+              <tr>
+                <td colspan="5" class="empty-cell">No students signed in yet today.</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
+      </section>
 
-        <div class="log-actions">
-          <select id="session-filter" aria-label="Filter stats by session type">
-            <option value="">All Sessions</option>
-            <option value="Lecture">Lecture</option>
-            <option value="Practical">Practical</option>
-            <option value="Tutorial">Tutorial</option>
-          </select>
-        </div>
-      </div>
+      <section id="enroll-section" class="attendance-card">
+        <header class="card-header">
+          <h2>Student Profile &amp; Course Selection</h2>
+          <p class="meta">Pick your faculty, department, level, and all the courses you are taking.</p>
+        </header>
 
-      <div class="stats-kpi-grid">
-        <div class="stat-box">
-          <span class="stat-label">Unique Students</span>
-          <strong class="stat-value" id="stat-unique-students">0</strong>
-        </div>
-        <div class="stat-box">
-          <span class="stat-label">Total Check-Ins</span>
-          <strong class="stat-value" id="stat-total-checkins">0</strong>
-        </div>
-        <div class="stat-box">
-          <span class="stat-label">Active Courses</span>
-          <strong class="stat-value" id="stat-courses-active">0</strong>
-        </div>
-        <div class="stat-box">
-          <span class="stat-label">Attendance Rate</span>
-          <strong class="stat-value" id="stat-attendance-rate">0%</strong>
-        </div>
-      </div>
+        <form id="enroll-form" class="attendance-form">
+          <div class="field-row">
+            <div class="field">
+              <label for="enroll-reg-no">Reg / Matric Number</label>
+              <input type="text" id="enroll-reg-no" placeholder="e.g. 2026100001AA" required />
+            </div>
+            <div class="field">
+              <label for="enroll-full-name">Full Name</label>
+              <input type="text" id="enroll-full-name" placeholder="Surname Firstname Middlename" required />
+            </div>
+          </div>
 
-      <div class="stats-chart-panel">
-        <div class="stats-chart-head">
-          <h3 class="stats-heading">Course Turnout Chart</h3>
-          <span class="hint">Share % of total check-ins</span>
-        </div>
-        <div id="stats-chart-wrap" class="stats-chart-wrap">
-          <p class="hint">No attendance chart data yet.</p>
-        </div>
-      </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="enroll-faculty">Faculty</label>
+              <select id="enroll-faculty" required>
+                <option value="" disabled selected>Loading faculties...</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="enroll-department">Department</label>
+              <select id="enroll-department" required disabled>
+                <option value="" disabled selected>Select faculty first</option>
+              </select>
+            </div>
+          </div>
 
-      <div class="stats-breakdown">
-        <div>
-          <h3 class="stats-heading">By Course</h3>
-          <ul class="stats-list" id="stats-by-course">
-            <li class="hint">No course stats yet.</li>
-          </ul>
-        </div>
-        <div>
-          <h3 class="stats-heading">Top Check-Ins</h3>
-          <ul class="stats-list" id="stats-top-students">
-            <li class="hint">No student stats yet.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <section class="log-card">
-      <div class="log-header">
-        <div>
-          <h2>Today's Signed-In List</h2>
-          <p id="log-subtitle" class="log-sub">Loading records...</p>
-        </div>
-
-        <div class="log-actions">
-          <select id="course-filter" aria-label="Filter by course">
-            <option value="">All Courses</option>
-            <option value="GST 111 - Communication in English">GST 111</option>
-            <option value="COS 101 - Introduction to Computing Sciences">COS 101</option>
-            <option value="MTH 101 - Elementary Mathematics I">MTH 101</option>
-            <option value="STA 111 - Descriptive Statistics">STA 111</option>
-            <option value="PHY 101 - General Physics I">PHY 101</option>
-            <option value="PHY 107 - General Practical Physics I">PHY 107</option>
-            <option value="FUTES-DTS 101 - Foundations of Data Science">FUTES-DTS 101</option>
-            <option value="FUTES-CSC 131 - Introduction to Hardware Maintenance">FUTES-CSC 131</option>
-            <option value="GST 103 - Nigerian Peoples and Culture">GST 103</option>
-            <option value="FUTES-COS 105 - PC Software Application">FUTES-COS 105</option>
-            <option value="PHY 103 - General Physics II">PHY 103</option>
-          </select>
-          <a id="export-csv-btn" class="export-btn" href="/api/attendance/export">Export CSV</a>
-          <a id="export-pdf-btn" class="export-btn" href="/api/attendance/pdf">Download PDF</a>
-        </div>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Reg / Matric No.</th>
-              <th>Full Name</th>
-              <th>Course</th>
-              <th>Session</th>
-              <th>Time</th>
-            </tr>
-          </thead>
-          <tbody id="attendance-tbody">
-            <tr>
-              <td colspan="5" class="empty-cell">No students signed in yet today.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="enroll-section" class="attendance-card">
-      <header class="card-header">
-        <h2>Student Profile &amp; Course Selection</h2>
-        <p class="meta">Pick your faculty, department, level, and all the courses you are taking.</p>
-      </header>
-
-      <form id="enroll-form" class="attendance-form">
-        <div class="field-row">
           <div class="field">
-            <label for="enroll-reg-no">Reg / Matric Number</label>
-            <input type="text" id="enroll-reg-no" placeholder="e.g. 2026100001AA" required />
-          </div>
-          <div class="field">
-            <label for="enroll-full-name">Full Name</label>
-            <input type="text" id="enroll-full-name" placeholder="Surname Firstname Middlename" required />
-          </div>
-        </div>
-
-        <div class="field-row">
-          <div class="field">
-            <label for="enroll-faculty">Faculty</label>
-            <select id="enroll-faculty" required>
-              <option value="" disabled selected>Loading faculties...</option>
+            <label for="enroll-level">Level</label>
+            <select id="enroll-level" required>
+              <option value="100" selected>100 Level</option>
+              <option value="200">200 Level</option>
+              <option value="300">300 Level</option>
+              <option value="400">400 Level</option>
+              <option value="500">500 Level</option>
+              <option value="600">600 Level</option>
+              <option value="700">700 Level</option>
             </select>
           </div>
+
           <div class="field">
-            <label for="enroll-department">Department</label>
-            <select id="enroll-department" required disabled>
-              <option value="" disabled selected>Select faculty first</option>
-            </select>
+            <label>Select Your Courses</label>
+            <div id="course-picker-list" class="course-picker-list">
+              <p class="hint">Choose your faculty, department, and level to load courses.</p>
+            </div>
           </div>
-        </div>
 
-        <div class="field">
-          <label for="enroll-level">Level</label>
-          <select id="enroll-level" required>
-            <option value="100" selected>100 Level</option>
-            <option value="200">200 Level</option>
-            <option value="300">300 Level</option>
-            <option value="400">400 Level</option>
-            <option value="500">500 Level</option>
-            <option value="600">600 Level</option>
-            <option value="700">700 Level</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label>Select Your Courses</label>
-          <div id="course-picker-list" class="course-picker-list">
-            <p class="hint">Choose your faculty, department, and level to load courses.</p>
-          </div>
-        </div>
-
-        <button type="submit" class="submit-btn">Save Profile &amp; Courses</button>
-      </form>
-      <p id="enroll-status" class="hint"></p>
-    </section>
+          <button type="submit" class="submit-btn">Save Profile &amp; Courses</button>
+        </form>
+        <p id="enroll-status" class="hint"></p>
+      </section>
+    </div>
   </main>
 
   <script src="app.js"></script>

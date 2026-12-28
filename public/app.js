@@ -1,5 +1,6 @@
 const ENROLLED_STORAGE_KEY = 'futes_dts_enrolled_student';
 const DEVICE_ID_STORAGE_KEY = 'futes_device_id';
+const ROLE_STORAGE_KEY = 'futes_selected_role';
 
 const attendanceForm = document.getElementById('attendance-form');
 const matricInput = document.getElementById('matric-no');
@@ -45,6 +46,12 @@ const enrolledSummary = document.getElementById('enrolled-summary');
 const editCoursesBtn = document.getElementById('edit-courses-btn');
 const changeStudentBtn = document.getElementById('change-student-btn');
 
+const roleGateSection = document.getElementById('role-gate');
+const studentPortalContainer = document.getElementById('student-portal');
+const chooseStudentBtn = document.getElementById('choose-student-btn');
+const chooseLecturerBtn = document.getElementById('choose-lecturer-btn');
+const switchRoleBtn = document.getElementById('switch-role-btn');
+
 const defaultCourseOptions = courseSelect
   ? Array.from(courseSelect.options)
       .filter((opt) => opt.value)
@@ -53,6 +60,42 @@ const defaultCourseOptions = courseSelect
 
 let lookupTimer = null;
 let loadedCatalogCourses = [];
+
+function showRoleGate() {
+  try {
+    sessionStorage.removeItem(ROLE_STORAGE_KEY);
+  } catch {}
+  studentPortalContainer?.classList.add('hidden');
+  roleGateSection?.classList.remove('hidden');
+}
+
+function openStudentPortal() {
+  try {
+    sessionStorage.setItem(ROLE_STORAGE_KEY, 'student');
+  } catch {}
+  roleGateSection?.classList.add('hidden');
+  studentPortalContainer?.classList.remove('hidden');
+}
+
+function initRoleGate() {
+  chooseStudentBtn?.addEventListener('click', openStudentPortal);
+  chooseLecturerBtn?.addEventListener('click', () => {
+    window.location.href = '/lecturer.html';
+  });
+  switchRoleBtn?.addEventListener('click', showRoleGate);
+
+  const params = new URLSearchParams(window.location.search);
+  let savedRole = null;
+  try {
+    savedRole = sessionStorage.getItem(ROLE_STORAGE_KEY);
+  } catch {}
+
+  if (params.get('role') === 'student' || savedRole === 'student') {
+    openStudentPortal();
+  } else {
+    showRoleGate();
+  }
+}
 
 function getOrCreateDeviceId() {
   try {
@@ -766,6 +809,8 @@ if (attendanceForm) {
     }
   });
 }
+
+initRoleGate();
 
 const initialStudent = getSavedStudent();
 applyEnrolledState(initialStudent);
