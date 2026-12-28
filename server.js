@@ -409,8 +409,8 @@ app.get('/api/sessions', requireLecturer, async (req, res) => {
 
 app.post('/api/sessions/:id/close', requireLecturer, async (req, res) => {
   await runQuery(
-    'UPDATE sessions SET is_open = 0 WHERE id = ? AND lecturer_id = ?',
-    [Number(req.params.id), req.lecturer.id]
+    'UPDATE sessions SET is_open = 0, lat = NULL, lng = NULL, ended_at = ? WHERE id = ? AND lecturer_id = ?',
+    [new Date().toISOString(), Number(req.params.id), req.lecturer.id]
   );
   return res.json({ closed: true });
 });
@@ -1092,6 +1092,13 @@ app.get('/api/attendance/pdf', async (req, res) => {
 
 async function startServer() {
   await ensureTables();
+  try {
+    await runQuery('ALTER TABLE sessions ADD COLUMN ended_at TEXT');
+  } catch (e) {
+    if (!String(e?.message || '').toLowerCase().includes('duplicate column')) {
+      console.warn('ended_at migration:', e?.message || e);
+    }
+  }
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`FUTES DTS Attendance server running on http://localhost:${PORT}`);
     console.log('Connected to Turso database.');
