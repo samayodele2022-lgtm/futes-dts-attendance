@@ -288,7 +288,10 @@ app.post('/api/lecturer/register', createRateLimiter(60 * 1000, 10), async (req,
       return res.status(400).json({ error: 'Full name, valid email, and 8+ char password required.' });
     }
 
-    const existing = await queryOne('SELECT id FROM users WHERE LOWER(email) = ?', [email]);
+    const existing = await queryOne(
+      'SELECT id, email, matric_or_staff_id FROM users WHERE LOWER(email) = ? OR UPPER(matric_or_staff_id) = ?',
+      [email, staffId]
+    );
     if (existing) {
       return res.status(409).json({ error: 'An account with that email already exists.' });
     }
