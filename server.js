@@ -520,6 +520,7 @@ app.get('/api/students/:regNo', createRateLimiter(60 * 1000, 40), async (req, re
 
 app.post('/api/students', createRateLimiter(60 * 1000, 15), async (req, res) => {
   try {
+    const { deviceHash } = getOrCreateDeviceBinding(req, res);
     const cleanRegNo = String(req.body?.regNo || '').trim().toUpperCase().slice(0, 40);
     const cleanName = String(req.body?.fullName || '').trim().slice(0, 120);
     const cleanDept =
@@ -534,7 +535,6 @@ app.post('/api/students', createRateLimiter(60 * 1000, 15), async (req, res) => 
       [cleanRegNo]
     );
 
-    if (existing) {      const { deviceHash } = getOrCreateDeviceBinding(req, res);
       const boundRow = await queryOne(
         'SELECT device_id_hash, device_reset_by_lecturer FROM students WHERE UPPER(reg_no) = ?',
         [cleanRegNo]
