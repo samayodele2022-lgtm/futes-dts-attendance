@@ -536,6 +536,7 @@ app.post('/api/students', createRateLimiter(60 * 1000, 15), async (req, res) => 
 
     if (existing) {      const { deviceHash } = getOrCreateDeviceBinding(req, res);
       const boundRow = await queryOne(
+        const { deviceHash } = getOrCreateDeviceBinding(req, res);
         'SELECT device_id_hash, device_reset_by_lecturer FROM students WHERE UPPER(reg_no) = ?',
         [cleanRegNo]
       );
