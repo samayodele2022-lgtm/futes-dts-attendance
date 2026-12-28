@@ -859,8 +859,10 @@ app.post('/api/attendance', createRateLimiter(60 * 1000, 20), async (req, res) =
         if (!existingStudent.device_id_hash || Number(existingStudent.device_reset_by_lecturer) === 1) {
           await runQuery('UPDATE students SET device_id_hash = ?, device_bound_at = ?, device_reset_by_lecturer = 0 WHERE UPPER(reg_no) = ?', [deviceHash, new Date().toISOString(), cleanRegNo]);
         } else if (existingStudent.device_id_hash !== deviceHash) {
-          flagged = 1;
-          flagReason = 'SHARED_DEVICE';
+          return res.status(403).json({
+            code: 'DEVICE_MISMATCH_CHECKIN',
+            error: 'This registration number is bound to another device. Please ask your lecturer to reset your device binding.'
+          });
         }
       }
     } catch (bindErr) {
