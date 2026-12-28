@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FUTES Lecturer Portal</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="page-wrapper">
+    <section class="attendance-card">
+      <div class="top-bar"></div>
+      <div class="card-header">
+        <div class="header-top">
+          <span class="badge">FUTES LECTURER</span>
+          <span class="status-pill"><span class="dot"></span>Session Control</span>
+        </div>
+        <h1>Lecturer Attendance Portal</h1>
+        <p class="meta">Sign in with your email to generate hall-locked class PINs and monitor flags.</p>
+        <p class="meta"><a href="/" class="link-btn">Back to Student Check-In</a></p>
+      </div>
+
+      <div id="lec-feedback" class="feedback-banner hidden"></div>
+
+      <div id="auth-panel" class="attendance-form">
+        <div class="field-row">
+          <div class="field">
+            <label for="auth-email">Email</label>
+            <input id="auth-email" type="email" autocomplete="email" placeholder="lecturer@futes.edu.ng" required />
+          </div>
+          <div class="field">
+            <label for="auth-password">Password</label>
+            <input id="auth-password" type="password" autocomplete="current-password" placeholder="At least 8 characters" required />
+          </div>
+        </div>
+
+        <div id="register-fields" class="field-row hidden">
+          <div class="field">
+            <label for="auth-name">Full Name</label>
+            <input id="auth-name" type="text" placeholder="Dr. Adeyemi Olu" />
+          </div>
+          <div class="field">
+            <label for="auth-staff-id">Staff ID</label>
+            <input id="auth-staff-id" type="text" placeholder="FUTES/STF/001" />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <button id="auth-submit-btn" type="button" class="submit-btn">Sign In</button>
+          <button id="toggle-register-btn" type="button" class="link-btn">Need an account? Register lecturer</button>
+        </div>
+      </div>
+
+      <div id="dashboard-panel" class="attendance-form hidden">
+        <div class="log-header">
+          <div>
+            <h2 id="lec-welcome">Lecturer</h2>
+            <p id="lec-meta" class="log-sub"></p>
+          </div>
+          <button id="logout-btn" type="button" class="link-btn">Sign Out</button>
+        </div>
+
+        <form id="session-form" class="attendance-form" style="padding: 0;">
+          <div class="field-row">
+            <div class="field">
+              <label for="session-course">Course</label>
+              <select id="session-course" required></select>
+            </div>
+            <div class="field">
+              <label for="session-type">Session Type</label>
+              <select id="session-type" required>
+                <option value="Lecture">Lecture</option>
+                <option value="Practical">Practical</option>
+                <option value="Tutorial">Tutorial</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="session-duration">PIN Valid For (minutes)</label>
+              <input id="session-duration" type="number" min="5" max="180" value="15" required />
+            </div>
+            <div class="field">
+              <label for="session-radius">Hall Radius (meters)</label>
+              <input id="session-radius" type="number" min="20" max="500" value="80" required />
+            </div>
+          </div>
+
+          <button id="generate-pin-btn" type="submit" class="submit-btn">
+            Capture Hall GPS &amp; Generate PIN
+          </button>
+        </form>
+
+        <div id="active-pin-box" class="feedback-banner hidden" style="margin: 12px 0 0;"></div>
+      </div>
+    </section>
+
+    <section id="sessions-card" class="log-card hidden">
+      <div class="log-header">
+        <div>
+          <h2>Your Sessions</h2>
+          <p class="log-sub">Active sessions enforce PIN + hall geofence.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Course</th>
+              <th>Type</th>
+              <th>PIN</th>
+              <th>Radius</th>
+              <th>Expires</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="sessions-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="flags-card" class="log-card hidden">
+      <div class="log-header">
+        <div>
+          <h2>Security Flags</h2>
+          <p class="log-sub">GPS accuracy warnings, out-of-range attempts, or shared-device check-ins.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Reason</th>
+              <th>Details</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="flags-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="/lecturer.js"></script>
+</body>
+</html>

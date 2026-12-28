@@ -1,4 +1,5 @@
 const ENROLLED_STORAGE_KEY = 'futes_dts_enrolled_student';
+const DEVICE_ID_STORAGE_KEY = 'futes_device_id';
 
 const attendanceForm = document.getElementById('attendance-form');
 const matricInput = document.getElementById('matric-no');
@@ -52,6 +53,39 @@ const defaultCourseOptions = courseSelect
 
 let lookupTimer = null;
 let loadedCatalogCourses = [];
+
+function getOrCreateDeviceId() {
+  try {
+    let id = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    if (!id) {
+      id = (crypto.randomUUID ? crypto.randomUUID() : `dev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+      localStorage.setItem(DEVICE_ID_STORAGE_KEY, id);
+    }
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+function getCurrentLocation() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      resolve(null);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        resolve({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: Math.round(pos.coords.accuracy || 0),
+        });
+      },
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  });
+}
 
 function showFeedback(message, type = 'success') {
   if (!feedbackBanner) return;
@@ -668,6 +702,13 @@ if (attendanceForm) {
     event.preventDefault();
     clearFeedback();
 
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Checking location...';
+    }
+
+    const location = await getCurrentLocation();
+
     const payload = {
       regNo: (matricInput?.value || '').trim().toUpperCase(),
       fullName: (fullNameInput?.value || '').trim(),
@@ -675,9 +716,13 @@ if (attendanceForm) {
       sessionType: (sessionTypeSelect?.value || '').trim(),
       classPin: (classPinInput?.value || '').trim(),
       confirmed: Boolean(confirmCheck?.checked),
+      deviceId: getOrCreateDeviceId(),
+      lat: location ? location.lat : null,
+      lng: location ? location.lng : null,
+      accuracy: location ? location.accuracy : null,
     };
 
-    if (submitBtn) submitBtn.disabled = true;
+    if (submitBtn) submitBtn.textContent = 'Marking Attendance...';
 
     try {
       const res = await fetch('/api/attendance', {
@@ -714,7 +759,10 @@ if (attendanceForm) {
       console.error('Attendance submit error:', err);
       showFeedback('Network error while saving attendance.', 'error');
     } finally {
-      if (submitBtn) submitBtn.disabled = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Mark Attendance';
+      }
     }
   });
 }

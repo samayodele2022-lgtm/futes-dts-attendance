@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const path = require('path');
 const express = require('express');
 const PDFDocument = require('pdfkit');
@@ -7,10 +8,147 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const REQUIRED_CLASS_PIN = process.env.CLASS_PIN
   ? String(process.env.CLASS_PIN).trim()
-  : String(Math.floor(1000 + Math.random() * 9000));
+  : crypto.randomInt(1000, 10000).toString();
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const AUTH_COOKIE_NAME = 'futes_lec_auth';
 
-app.use(express.json());
+const ALLOWED_SESSIONS = new Set(['Lecture', 'Practical', 'Tutorial']);
+const rateBuckets = new Map();
+
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '16kb' }));
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
+
+function timingSafeEqualStr(a, b) {
+  const bufA = Buffer.from(String(a ?? ''), 'utf8');
+  const bufB = Buffer.from(String(b ?? ''), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function createRateLimiter(windowMs, maxRequests) {
+  return (req, res, next) => {
+    const key = `${req.path}:${req.ip || 'unknown'}`;
+    const now = Date.now();
+    const entry = rateBuckets.get(key);
+
+    if (!entry || now > entry.resetAt) {
+      rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+
+    if (entry.count >= maxRequests) {
+      return res.status(429).json({ error: 'Too many requests. Please wait a moment and try again.' });
+    }
+
+    entry.count += 1;
+    return next();
+  };
+}
+
+function signToken(payloadObj) {
+  const data = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
+  return `${data}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (!token || !token.includes('.')) return null;
+  const [data, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
+  if (!timingSafeEqualStr(sig, expected)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    if (!parsed.exp || Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function parseCookies(req) {
+  const header = req.headers.cookie || '';
+  return Object.fromEntries(
+    header
+      .split(';')
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((p) => {
+        const idx = p.indexOf('=');
+        return [p.slice(0, idx), decodeURIComponent(p.slice(idx + 1))];
+      })
+  );
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, stored) {
+  if (!stored || !stored.includes(':')) return false;
+  const [salt, expectedHex] = stored.split(':');
+  const derived = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHex, 'hex');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+function hashPin(pin) {
+  return crypto.createHash('sha256').update(String(pin)).digest('hex');
+}
+
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+async function recordSecurityFlag({ userId = null, sessionId = null, reason, details = '' }) {
+  try {
+    await runQuery(
+      `INSERT INTO security_flags (user_id, session_id, reason, details, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      [userId, sessionId, reason, details, new Date().toISOString()]
+    );
+  } catch (err) {
+    console.error('Security flag insert error:', err);
+  }
+}
+
+async function getAuthenticatedLecturer(req) {
+  const cookies = parseCookies(req);
+  const session = verifyToken(cookies[AUTH_COOKIE_NAME]);
+  if (!session || !session.userId) return null;
+  return queryOne(
+    `SELECT id, email, full_name, role, matric_or_staff_id
+     FROM users
+     WHERE id = ? AND role IN ('lecturer', 'hod', 'admin')`,
+    [session.userId]
+  );
+}
+
+async function requireLecturer(req, res, next) {
+  const lecturer = await getAuthenticatedLecturer(req);
+  if (!lecturer) {
+    return res.status(401).json({ error: 'Lecturer sign-in required.' });
+  }
+  req.lecturer = lecturer;
+  return next();
+}
 
 function getTodayDateString() {
   const now = new Date();
@@ -30,7 +168,10 @@ function getCurrentTimeString() {
 }
 
 function csvEscape(value) {
-  const str = String(value ?? '');
+  let str = String(value ?? '');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -54,7 +195,7 @@ function groupAttendanceByCourse(records = []) {
 
 async function getTodayRecords(courseFilter = '') {
   const today = getTodayDateString();
-  const cleanCourse = String(courseFilter || '').trim();
+  const cleanCourse = String(courseFilter || '').trim().slice(0, 140);
 
   const records = cleanCourse
     ? await queryAll(
@@ -99,10 +240,27 @@ async function ensureTables() {
       session_type TEXT NOT NULL,
       attendance_date TEXT NOT NULL,
       signed_in_time TEXT NOT NULL,
+      device_id TEXT,
+      lat REAL,
+      lng REAL,
+      accuracy_m REAL,
       created_at TEXT NOT NULL,
       UNIQUE(reg_no, course, session_type, attendance_date)
     )
   `);
+
+  for (const [col, def] of [
+    ['device_id', 'TEXT'],
+    ['lat', 'REAL'],
+    ['lng', 'REAL'],
+    ['accuracy_m', 'REAL'],
+  ]) {
+    try {
+      await runQuery(`ALTER TABLE attendance ADD COLUMN ${col} ${def}`);
+    } catch {
+      // Column already exists
+    }
+  }
 
   await runQuery(`
     CREATE TABLE IF NOT EXISTS student_courses (
@@ -114,15 +272,163 @@ async function ensureTables() {
   `);
 }
 
+app.get('/lecturer', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'lecturer.html'));
+});
+
+app.post('/api/lecturer/register', createRateLimiter(60 * 1000, 10), async (req, res) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    const fullName = String(req.body?.fullName || '').trim().slice(0, 120);
+    const staffId =
+      String(req.body?.staffId || '').trim().toUpperCase().slice(0, 40) || `STF-${Date.now()}`;
+
+    if (!email.includes('@') || password.length < 8 || !fullName) {
+      return res.status(400).json({ error: 'Full name, valid email, and 8+ char password required.' });
+    }
+
+    const existing = await queryOne('SELECT id FROM users WHERE LOWER(email) = ?', [email]);
+    if (existing) {
+      return res.status(409).json({ error: 'An account with that email already exists.' });
+    }
+
+    const passwordHash = hashPassword(password);
+    const created = await runQuery(
+      `INSERT INTO users (matric_or_staff_id, email, password_hash, full_name, role)
+       VALUES (?, ?, ?, ?, 'lecturer')`,
+      [staffId, email, passwordHash, fullName]
+    );
+
+    const userId = Number(created.lastInsertRowid);
+    const token = signToken({ userId, exp: Date.now() + 12 * 60 * 60 * 1000 });
+    res.cookie(AUTH_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: req.secure || req.headers['x-forwarded-proto'] === 'https',
+      maxAge: 12 * 60 * 60 * 1000,
+    });
+    return res.status(201).json({ message: 'Lecturer account created.' });
+  } catch (err) {
+    console.error('Lecturer register error:', err);
+    return res.status(500).json({ error: 'Database error while creating account.' });
+  }
+});
+
+app.post('/api/lecturer/login', createRateLimiter(60 * 1000, 15), async (req, res) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+
+    const user = await queryOne(
+      'SELECT id, password_hash, role FROM users WHERE LOWER(email) = ?',
+      [email]
+    );
+    if (
+      !user ||
+      !['lecturer', 'hod', 'admin'].includes(user.role) ||
+      !verifyPassword(password, user.password_hash)
+    ) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    const token = signToken({ userId: user.id, exp: Date.now() + 12 * 60 * 60 * 1000 });
+    res.cookie(AUTH_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: req.secure || req.headers['x-forwarded-proto'] === 'https',
+      maxAge: 12 * 60 * 60 * 1000,
+    });
+    return res.json({ message: 'Signed in.' });
+  } catch (err) {
+    console.error('Lecturer login error:', err);
+    return res.status(500).json({ error: 'Database error while signing in.' });
+  }
+});
+
+app.post('/api/lecturer/logout', (req, res) => {
+  res.clearCookie(AUTH_COOKIE_NAME);
+  return res.json({ ok: true });
+});
+
+app.get('/api/lecturer/me', async (req, res) => {
+  const lecturer = await getAuthenticatedLecturer(req);
+  return res.json({ lecturer: lecturer || null });
+});
+
+app.post('/api/sessions', requireLecturer, async (req, res) => {
+  try {
+    const courseId = Number(req.body?.courseId);
+    const sessionType = String(req.body?.sessionType || 'Lecture').trim();
+    const durationMinutes = Math.min(180, Math.max(5, Number(req.body?.durationMinutes || 15)));
+    const radiusM = Math.min(500, Math.max(20, Number(req.body?.radiusM || 80)));
+    const lat = Number(req.body?.lat);
+    const lng = Number(req.body?.lng);
+
+    if (!courseId || !ALLOWED_SESSIONS.has(sessionType)) {
+      return res.status(400).json({ error: 'Valid course and session type are required.' });
+    }
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.status(400).json({ error: 'Hall GPS coordinates are required to lock the PIN.' });
+    }
+
+    const pin = String(crypto.randomInt(100000, 1000000));
+    const expiresAt = new Date(Date.now() + durationMinutes * 60 * 1000).toISOString();
+
+    await runQuery(
+      `INSERT INTO sessions (course_id, lecturer_id, session_type, pin, pin_hash, lat, lng, radius_m, is_open, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      [courseId, req.lecturer.id, sessionType, pin, hashPin(pin), lat, lng, radiusM, expiresAt]
+    );
+
+    return res.status(201).json({ pin, radiusM, durationMinutes, expiresAt });
+  } catch (err) {
+    console.error('Session create error:', err);
+    return res.status(500).json({ error: 'Database error while creating session.' });
+  }
+});
+
+app.get('/api/sessions', requireLecturer, async (req, res) => {
+  const rows = await queryAll(
+    `SELECT s.id, s.session_type, s.pin, s.radius_m, s.is_open, s.expires_at, s.created_at,
+            (c.code || ' - ' || c.title) AS course_label
+     FROM sessions s
+     LEFT JOIN courses c ON c.id = s.course_id
+     WHERE s.lecturer_id = ?
+     ORDER BY s.id DESC
+     LIMIT 25`,
+    [req.lecturer.id]
+  );
+  return res.json({ sessions: rows });
+});
+
+app.post('/api/sessions/:id/close', requireLecturer, async (req, res) => {
+  await runQuery(
+    'UPDATE sessions SET is_open = 0 WHERE id = ? AND lecturer_id = ?',
+    [Number(req.params.id), req.lecturer.id]
+  );
+  return res.json({ closed: true });
+});
+
+app.get('/api/security-flags', requireLecturer, async (req, res) => {
+  const rows = await queryAll(
+    `SELECT reason, details, created_at
+     FROM security_flags
+     ORDER BY id DESC
+     LIMIT 50`
+  );
+  return res.json({ flags: rows });
+});
+
 app.get('/api/config', (req, res) => {
   res.json({
     pinRequired: Boolean(REQUIRED_CLASS_PIN),
   });
 });
 
-app.get('/api/students/:regNo', async (req, res) => {
+app.get('/api/students/:regNo', createRateLimiter(60 * 1000, 40), async (req, res) => {
   try {
-    const cleanRegNo = String(req.params.regNo || '').trim().toUpperCase();
+    const cleanRegNo = String(req.params.regNo || '').trim().toUpperCase().slice(0, 40);
     if (!cleanRegNo) {
       return res.status(400).json({ found: false, error: 'Reg/Matric number is required.' });
     }
@@ -155,11 +461,12 @@ app.get('/api/students/:regNo', async (req, res) => {
   }
 });
 
-app.post('/api/students', async (req, res) => {
+app.post('/api/students', createRateLimiter(60 * 1000, 15), async (req, res) => {
   try {
-    const cleanRegNo = String(req.body?.regNo || '').trim().toUpperCase();
-    const cleanName = String(req.body?.fullName || '').trim();
-    const cleanDept = String(req.body?.department || 'Data Science').trim() || 'Data Science';
+    const cleanRegNo = String(req.body?.regNo || '').trim().toUpperCase().slice(0, 40);
+    const cleanName = String(req.body?.fullName || '').trim().slice(0, 120);
+    const cleanDept =
+      String(req.body?.department || 'Data Science').trim().slice(0, 100) || 'Data Science';
 
     if (!cleanRegNo || !cleanName) {
       return res.status(400).json({ error: 'Reg/Matric number and full name are required.' });
@@ -206,9 +513,7 @@ app.post('/api/students', async (req, res) => {
 
 app.get('/api/faculties', async (req, res) => {
   try {
-    const rows = await queryAll(
-      'SELECT id, code, name FROM faculties ORDER BY name ASC'
-    );
+    const rows = await queryAll('SELECT id, code, name FROM faculties ORDER BY name ASC');
     return res.json({ faculties: rows });
   } catch (err) {
     console.error('Faculties fetch error:', err);
@@ -224,9 +529,7 @@ app.get('/api/departments', async (req, res) => {
           'SELECT id, faculty_id, code, name FROM departments WHERE faculty_id = ? ORDER BY name ASC',
           [facultyId]
         )
-      : await queryAll(
-          'SELECT id, faculty_id, code, name FROM departments ORDER BY name ASC'
-        );
+      : await queryAll('SELECT id, faculty_id, code, name FROM departments ORDER BY name ASC');
     return res.json({ departments: rows });
   } catch (err) {
     console.error('Departments fetch error:', err);
@@ -269,7 +572,7 @@ app.get('/api/courses', async (req, res) => {
 
 app.get('/api/students/:regNo/courses', async (req, res) => {
   try {
-    const cleanRegNo = String(req.params.regNo || '').trim().toUpperCase();
+    const cleanRegNo = String(req.params.regNo || '').trim().toUpperCase().slice(0, 40);
     const student = await queryOne(
       'SELECT id FROM users WHERE UPPER(matric_or_staff_id) = ?',
       [cleanRegNo]
@@ -278,10 +581,9 @@ app.get('/api/students/:regNo/courses', async (req, res) => {
       return res.json({ courseIds: [] });
     }
 
-    const rows = await queryAll(
-      'SELECT course_id FROM student_courses WHERE student_id = ?',
-      [student.id]
-    );
+    const rows = await queryAll('SELECT course_id FROM student_courses WHERE student_id = ?', [
+      student.id,
+    ]);
     return res.json({ courseIds: rows.map((r) => r.course_id) });
   } catch (err) {
     console.error('Student courses fetch error:', err);
@@ -289,15 +591,19 @@ app.get('/api/students/:regNo/courses', async (req, res) => {
   }
 });
 
-app.put('/api/students/:regNo/courses', async (req, res) => {
+app.put('/api/students/:regNo/courses', createRateLimiter(60 * 1000, 20), async (req, res) => {
   try {
-    const cleanRegNo = String(req.params.regNo || '').trim().toUpperCase();
-    const fullName = String(req.body?.fullName || '').trim() || cleanRegNo;
+    const cleanRegNo = String(req.params.regNo || '').trim().toUpperCase().slice(0, 40);
+    const fullName = String(req.body?.fullName || '').trim().slice(0, 120) || cleanRegNo;
     const facultyId = req.body?.facultyId ? Number(req.body.facultyId) : null;
     const departmentId = req.body?.departmentId ? Number(req.body.departmentId) : null;
     const level = req.body?.level ? Number(req.body.level) : null;
     const courseIds = Array.isArray(req.body?.courseIds)
-      ? [...new Set(req.body.courseIds.map(Number).filter(Boolean))]
+      ? [
+          ...new Set(
+            req.body.courseIds.map(Number).filter((id) => Number.isInteger(id) && id > 0)
+          ),
+        ].slice(0, 50)
       : [];
 
     if (!cleanRegNo) {
@@ -340,26 +646,26 @@ app.put('/api/students/:regNo/courses', async (req, res) => {
   }
 });
 
-app.post('/api/attendance', async (req, res) => {
-  if (REQUIRED_CLASS_PIN) {
-    const providedPin = String(req.body?.classPin || '').trim();
-    if (providedPin !== REQUIRED_CLASS_PIN) {
-      return res.status(401).json({
-        error: 'Invalid or missing class PIN for this session.',
-      });
-    }
-  }
-
-  const cleanRegNo = String(req.body?.regNo || '').trim().toUpperCase();
-  const cleanName = String(req.body?.fullName || '').trim();
-  const cleanCourse = String(req.body?.course || '').trim();
+app.post('/api/attendance', createRateLimiter(60 * 1000, 20), async (req, res) => {
+  const providedPin = String(req.body?.classPin || '').trim();
+  const cleanRegNo = String(req.body?.regNo || '').trim().toUpperCase().slice(0, 40);
+  const cleanName = String(req.body?.fullName || '').trim().slice(0, 120);
+  const cleanCourse = String(req.body?.course || '').trim().slice(0, 140);
   const cleanSession = String(req.body?.sessionType || '').trim();
   const confirmed = Boolean(req.body?.confirmed);
+  const deviceId = req.body?.deviceId ? String(req.body.deviceId).trim().slice(0, 100) : null;
+  const studentLat = req.body?.lat != null ? Number(req.body.lat) : null;
+  const studentLng = req.body?.lng != null ? Number(req.body.lng) : null;
+  const accuracyM = req.body?.accuracy != null ? Number(req.body.accuracy) : null;
 
   if (!cleanRegNo || !cleanName || !cleanCourse || !cleanSession) {
     return res.status(400).json({
       error: 'Please complete Reg/Matric number, Full Name, Course, and Session Type.',
     });
+  }
+
+  if (!ALLOWED_SESSIONS.has(cleanSession)) {
+    return res.status(400).json({ error: 'Invalid session type.' });
   }
 
   if (!confirmed) {
@@ -369,6 +675,84 @@ app.post('/api/attendance', async (req, res) => {
   }
 
   try {
+    const courseCode = cleanCourse.split(' - ')[0].trim().toUpperCase();
+    const activeSessions = await queryAll(
+      `SELECT s.id, s.pin, s.pin_hash, s.lat, s.lng, s.radius_m, s.expires_at, c.code
+       FROM sessions s
+       LEFT JOIN courses c ON c.id = s.course_id
+       WHERE s.is_open = 1 AND s.session_type = ?
+       ORDER BY s.id DESC`,
+      [cleanSession]
+    );
+
+    const matchedSession = activeSessions.find((s) => {
+      if (courseCode && s.code && String(s.code).toUpperCase() !== courseCode) return false;
+      if (s.pin_hash) return timingSafeEqualStr(hashPin(providedPin), s.pin_hash);
+      return timingSafeEqualStr(providedPin, s.pin);
+    });
+
+    if (activeSessions.length > 0) {
+      if (!matchedSession) {
+        await recordSecurityFlag({
+          reason: 'INVALID_SESSION_PIN',
+          details: `${cleanRegNo} attempted ${cleanCourse} (${cleanSession}) with invalid/expired PIN`,
+        });
+        return res.status(401).json({ error: 'Invalid, expired, or closed class PIN for this session.' });
+      }
+
+      if (matchedSession.expires_at && new Date(matchedSession.expires_at) < new Date()) {
+        await recordSecurityFlag({
+          sessionId: matchedSession.id,
+          reason: 'EXPIRED_SESSION_PIN',
+          details: `${cleanRegNo} tried to use expired PIN on session ${matchedSession.id}`,
+        });
+        return res.status(401).json({ error: 'This class PIN has expired.' });
+      }
+
+      if (Number.isFinite(matchedSession.lat) && Number.isFinite(matchedSession.lng)) {
+        if (!Number.isFinite(studentLat) || !Number.isFinite(studentLng)) {
+          await recordSecurityFlag({
+            sessionId: matchedSession.id,
+            reason: 'MISSING_GPS',
+            details: `${cleanRegNo} checked in without GPS coordinates`,
+          });
+          return res.status(403).json({
+            error: 'Location access is required to verify you are inside the lecture hall.',
+          });
+        }
+
+        const distanceM = Math.round(
+          haversineMeters(studentLat, studentLng, matchedSession.lat, matchedSession.lng)
+        );
+        const allowedRadius = Number(matchedSession.radius_m || 80);
+
+        if (distanceM > allowedRadius) {
+          await recordSecurityFlag({
+            sessionId: matchedSession.id,
+            reason: 'OUT_OF_GEOFENCE',
+            details: `${cleanRegNo} was ${distanceM}m away (limit ${allowedRadius}m)`,
+          });
+          return res.status(403).json({
+            error: `You appear to be ${distanceM}m from the lecture hall (max ${allowedRadius}m allowed).`,
+          });
+        }
+
+        if (Number.isFinite(accuracyM) && accuracyM > 120) {
+          await recordSecurityFlag({
+            sessionId: matchedSession.id,
+            reason: 'LOW_GPS_ACCURACY',
+            details: `${cleanRegNo} GPS accuracy was ${accuracyM}m`,
+          });
+        }
+      }
+    } else if (REQUIRED_CLASS_PIN) {
+      if (!providedPin || !timingSafeEqualStr(providedPin, REQUIRED_CLASS_PIN)) {
+        return res.status(401).json({
+          error: 'Invalid or missing class PIN for this session.',
+        });
+      }
+    }
+
     const existingStudent = await queryOne(
       'SELECT reg_no, full_name, department FROM students WHERE UPPER(reg_no) = ?',
       [cleanRegNo]
@@ -394,11 +778,40 @@ app.post('/api/attendance', async (req, res) => {
     const signedInTime = getCurrentTimeString();
     const nowIso = new Date().toISOString();
 
+    if (deviceId) {
+      const otherDeviceUser = await queryOne(
+        `SELECT reg_no FROM attendance
+         WHERE attendance_date = ? AND device_id = ? AND UPPER(reg_no) != ?
+         LIMIT 1`,
+        [attendanceDate, deviceId, cleanRegNo]
+      );
+      if (otherDeviceUser) {
+        await recordSecurityFlag({
+          sessionId: matchedSession?.id || null,
+          reason: 'SHARED_DEVICE',
+          details: `Device ${deviceId.slice(0, 12)} used for both ${otherDeviceUser.reg_no} and ${cleanRegNo}`,
+        });
+      }
+    }
+
     await runQuery(
       `INSERT INTO attendance (
-        reg_no, full_name, course, session_type, attendance_date, signed_in_time, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [cleanRegNo, cleanName, cleanCourse, cleanSession, attendanceDate, signedInTime, nowIso]
+        reg_no, full_name, course, session_type, attendance_date, signed_in_time,
+        device_id, lat, lng, accuracy_m, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        cleanRegNo,
+        cleanName,
+        cleanCourse,
+        cleanSession,
+        attendanceDate,
+        signedInTime,
+        deviceId,
+        studentLat,
+        studentLng,
+        accuracyM,
+        nowIso,
+      ]
     );
 
     return res.status(201).json({
@@ -435,7 +848,7 @@ app.get('/api/attendance/today', async (req, res) => {
 app.get('/api/attendance/stats', async (req, res) => {
   try {
     const today = getTodayDateString();
-    const cleanCourse = String(req.query.course || '').trim();
+    const cleanCourse = String(req.query.course || '').trim().slice(0, 140);
     const cleanSession = String(req.query.session || '').trim();
     const params = [today];
     let filterClause = '';
@@ -445,7 +858,7 @@ app.get('/api/attendance/stats', async (req, res) => {
       params.push(cleanCourse);
     }
 
-    if (cleanSession) {
+    if (cleanSession && ALLOWED_SESSIONS.has(cleanSession)) {
       filterClause += ' AND session_type = ?';
       params.push(cleanSession);
     }
@@ -482,8 +895,7 @@ app.get('/api/attendance/stats', async (req, res) => {
     const byCourse = byCourseRaw.map((item) => {
       const checkins = Number(item.checkins || 0);
       const students = Number(item.unique_students || 0);
-      const sharePct =
-        totalCheckins > 0 ? Math.round((checkins / totalCheckins) * 100) : 0;
+      const sharePct = totalCheckins > 0 ? Math.round((checkins / totalCheckins) * 100) : 0;
       const turnoutPct =
         rosterTotal > 0 ? Math.min(100, Math.round((students / rosterTotal) * 100)) : sharePct;
 
@@ -541,7 +953,7 @@ app.get('/api/attendance/stats', async (req, res) => {
     return res.json({
       date: today,
       course: cleanCourse || null,
-      session: cleanSession || null,
+      session: cleanSession && ALLOWED_SESSIONS.has(cleanSession) ? cleanSession : null,
       totals: {
         totalCheckins,
         uniqueStudents,
@@ -677,8 +1089,8 @@ async function startServer() {
   await ensureTables();
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`FUTES DTS Attendance server running on http://localhost:${PORT}`);
-    console.log(`Connected to Turso: ${process.env.TURSO_DATABASE_URL}`);
-    console.log(`Class PIN protection is ACTIVE (PIN: ${REQUIRED_CLASS_PIN})`);
+    console.log('Connected to Turso database.');
+    console.log(`Class PIN protection is ${REQUIRED_CLASS_PIN ? 'ACTIVE' : 'OFF'}.`);
   });
 }
 

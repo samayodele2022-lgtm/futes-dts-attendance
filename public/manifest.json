@@ -1,7 +1,7 @@
 {
-  "name": "FUTES DTS Attendance",
+  "name": "FUTES Attendance",
   "short_name": "FUTES Attend",
-  "description": "Class attendance portal for FUTES Department of Data Science",
+  "description": "University-wide class attendance portal for Federal University of Technology and Environmental Sciences, Iyin-Ekiti",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
