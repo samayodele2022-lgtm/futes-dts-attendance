@@ -549,7 +549,7 @@ app.post('/api/students', createRateLimiter(60 * 1000, 15), async (req, res) => 
       if (!boundRow?.device_id_hash || isReset) {
         await runQuery(
           'UPDATE students SET device_id_hash = ?, device_bound_at = ?, device_reset_by_lecturer = 0 WHERE UPPER(reg_no) = ?',
-          [deviceHash, nowIso, cleanRegNo]
+          [deviceHash, new Date().toISOString(), cleanRegNo]
         );
       }
 
