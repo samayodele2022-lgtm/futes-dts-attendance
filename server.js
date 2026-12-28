@@ -514,7 +514,25 @@ app.post('/api/students', createRateLimiter(60 * 1000, 15), async (req, res) => 
       [cleanRegNo]
     );
 
-    if (existing) {
+    if (existing) {      const { deviceHash } = getOrCreateDeviceBinding(req, res);
+      const boundRow = await queryOne(
+        'SELECT device_id_hash, device_reset_by_lecturer FROM students WHERE UPPER(reg_no) = ?',
+        [cleanRegNo]
+      );
+      const isReset = Number(boundRow?.device_reset_by_lecturer) === 1;
+      if (boundRow?.device_id_hash && !isReset && boundRow.device_id_hash !== deviceHash) {
+        return res.status(409).json({
+          code: 'DEVICE_ALREADY_BOUND_OTHER_DEVICE',
+          error: 'This registration number is already bound to another device. Please visit your lecturer to reset your device binding.'
+        });
+      }
+      if (!boundRow?.device_id_hash || isReset) {
+        await runQuery(
+          'UPDATE students SET device_id_hash = ?, device_bound_at = ?, device_reset_by_lecturer = 0 WHERE UPPER(reg_no) = ?',
+          [deviceHash, nowIso, cleanRegNo]
+        );
+      }
+
       if (String(existing.full_name).trim().toLowerCase() !== cleanName.toLowerCase()) {
         return res.status(409).json({
           error: `Reg/Matric ${cleanRegNo} is already registered to another student.`,
@@ -525,27 +543,8 @@ app.post('/api/students', createRateLimiter(60 * 1000, 15), async (req, res) => 
         message: `Welcome back, ${existing.full_name}!`,
         student: existing,
       });
-    }
 
     const nowIso = new Date().toISOString();
-    const { deviceHash } = getOrCreateDeviceBinding(req, res);
-    const existingStudent = await queryOne(
-      'SELECT reg_no, device_id_hash, device_reset_by_lecturer FROM students WHERE UPPER(reg_no) = ?',
-      [cleanRegNo]
-    );
-    if (existingStudent) {
-      const isReset = Number(existingStudent.device_reset_by_lecturer) === 1;
-      if (existingStudent.device_id_hash && !isReset && existingStudent.device_id_hash !== deviceHash) {
-        return res.status(409).json({
-          code: 'DEVICE_ALREADY_BOUND_OTHER_DEVICE',
-          error: 'This registration number is already bound to another device. Please visit your lecturer to reset your device binding.'
-        });
-      }
-      await runQuery(
-        'UPDATE students SET full_name = ?, department = ?, device_id_hash = ?, device_bound_at = ?, device_reset_by_lecturer = 0 WHERE UPPER(reg_no) = ?',
-        [cleanName, cleanDept, deviceHash, nowIso, cleanRegNo]
-      );
-      return res.status(200).json({ ok: true, reg_no: cleanRegNo, rebound: isReset });
     }
     const result = await runQuery(
       'INSERT INTO students (reg_no, full_name, department, created_at, device_id_hash, device_bound_at, device_reset_by_lecturer) VALUES (?, ?, ?, ?, ?, ?, 0)',
