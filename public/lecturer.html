@@ -121,6 +121,27 @@
       </div>
     </section>
 
+    <section id="device-reset-card" class="log-card hidden">
+      <div class="log-header">
+        <div>
+          <h2>Reset Student Device Binding</h2>
+          <p class="log-sub">Unlock a student's registration number so they can bind one replacement phone.</p>
+        </div>
+      </div>
+      <form id="reset-device-form" class="attendance-form" style="padding: 0;">
+        <div class="field-row">
+          <div class="field">
+            <label for="reset-reg-no">Registration Number</label>
+            <input id="reset-reg-no" type="text" placeholder="e.g. FUTES/CSC/26/001" required />
+          </div>
+          <div class="field" style="align-self: flex-end;">
+            <button id="reset-device-btn" type="submit" class="submit-btn">Reset Device Lock</button>
+          </div>
+        </div>
+      </form>
+      <div id="reset-device-result" class="feedback-banner hidden" style="margin: 12px 0 0;"></div>
+    </section>
+
     <section id="flags-card" class="log-card hidden">
       <div class="log-header">
         <div>

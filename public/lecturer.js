@@ -13,6 +13,11 @@ const els = {
   dashboardPanel: document.getElementById('dashboard-panel'),
   sessionsCard: document.getElementById('sessions-card'),
   flagsCard: document.getElementById('flags-card'),
+  deviceResetCard: document.getElementById('device-reset-card'),
+  resetDeviceForm: document.getElementById('reset-device-form'),
+  resetRegNoInput: document.getElementById('reset-reg-no'),
+  resetDeviceBtn: document.getElementById('reset-device-btn'),
+  resetDeviceResult: document.getElementById('reset-device-result'),
   authEmail: document.getElementById('auth-email'),
   authPassword: document.getElementById('auth-password'),
   registerFields: document.getElementById('register-fields'),
@@ -166,6 +171,7 @@ async function apiJson(url, options = {}) {
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.status = res.status;
+    err.code = data.code;
     throw err;
   }
   return data;
@@ -177,6 +183,7 @@ function setAuthenticatedUI(lecturer) {
   els.dashboardPanel?.classList.toggle('hidden', !signedIn);
   els.sessionsCard?.classList.toggle('hidden', !signedIn);
   els.flagsCard?.classList.toggle('hidden', !signedIn);
+  els.deviceResetCard?.classList.toggle('hidden', !signedIn);
 
   if (signedIn) {
     if (els.lecWelcome) els.lecWelcome.textContent = lecturer.full_name || 'Lecturer';
@@ -406,6 +413,40 @@ async function handleCloseSession(sessionId) {
   }
 }
 
+async function handleResetStudentDevice(rawRegNo) {
+  const cleanRegNo = String(rawRegNo || '').trim().toUpperCase();
+  if (!cleanRegNo) {
+    showFeedback('Enter a student registration number first.', true);
+    return;
+  }
+
+  try {
+    hideFeedback();
+    if (els.resetDeviceBtn) els.resetDeviceBtn.disabled = true;
+
+    const data = await apiJson(
+      `/api/lecturer/students/${encodeURIComponent(cleanRegNo)}/reset-device`,
+      { method: 'POST' }
+    );
+
+    const msg = data.message || `Device binding reset for ${cleanRegNo}. Student can bind one new phone.`;
+    if (els.resetDeviceResult) {
+      els.resetDeviceResult.textContent = msg;
+      els.resetDeviceResult.classList.remove('hidden');
+    }
+    showFeedback(msg);
+    if (els.resetRegNoInput) els.resetRegNoInput.value = '';
+  } catch (err) {
+    if (els.resetDeviceResult) {
+      els.resetDeviceResult.textContent = err.message;
+      els.resetDeviceResult.classList.remove('hidden');
+    }
+    showFeedback(err.message, true);
+  } finally {
+    if (els.resetDeviceBtn) els.resetDeviceBtn.disabled = false;
+  }
+}
+
 function bindEvents() {
   els.toggleRegisterBtn?.addEventListener('click', () => {
     hideFeedback();
@@ -420,6 +461,10 @@ function bindEvents() {
       els.activePinBox.textContent = '';
       els.activePinBox.classList.add('hidden');
     }
+    if (els.resetDeviceResult) {
+      els.resetDeviceResult.textContent = '';
+      els.resetDeviceResult.classList.add('hidden');
+    }
     await apiJson('/api/lecturer/logout', { method: 'POST' }).catch(() => {});
     setAuthenticatedUI(null);
     showFeedback('Signed out.');
@@ -432,10 +477,21 @@ function bindEvents() {
 
   els.sessionForm?.addEventListener('submit', handleCreateSession);
 
+  els.resetDeviceForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    handleResetStudentDevice(els.resetRegNoInput?.value);
+  });
+
   els.sessionsTbody?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-close-session]');
-    if (!btn) return;
-    handleCloseSession(Number(btn.dataset.closeSession));
+    const closeBtn = e.target.closest('[data-close-session]');
+    if (closeBtn) {
+      handleCloseSession(Number(closeBtn.dataset.closeSession));
+      return;
+    }
+    const resetBtn = e.target.closest('[data-reset-device]');
+    if (resetBtn) {
+      handleResetStudentDevice(resetBtn.dataset.resetDevice);
+    }
   });
 }
 
