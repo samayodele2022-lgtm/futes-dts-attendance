@@ -582,7 +582,7 @@ app.post('/api/students', createRateLimiter(60 * 1000, 15), async (req, res) => 
     });
   } catch (err) {
     console.error('Student create error:', err);
-    return res.status(500).json({ error: 'Database error while enrolling student.' });
+    return res.status(500).json({ error: 'Database error while enrolling student.', detail: err?.code || err?.message || String(err) });
   }
 });
 
