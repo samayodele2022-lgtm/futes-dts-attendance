@@ -314,6 +314,16 @@ app.post('/api/lecturer/register', createRateLimiter(60 * 1000, 10), async (req,
     return res.status(201).json({ message: 'Lecturer account created.' });
   } catch (err) {
     console.error('Lecturer register error:', err);
+    const code = String(err?.code || err?.cause?.code || '');
+    const msg = String(err?.message || err?.cause?.message || '').toLowerCase();
+    if (
+      code === 'SQLITE_CONSTRAINT' ||
+      code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+      msg.includes('unique constraint failed') ||
+      msg.includes('sqlite_constraint')
+    ) {
+      return res.status(409).json({ error: 'An account with that email or Staff ID already exists.' });
+    }
     return res.status(500).json({ error: 'Database error while creating account.' });
   }
 });
