@@ -564,8 +564,8 @@ app.post('/api/students', createRateLimiter(60 * 1000, 15), async (req, res) => 
         student: existing,
       });
 
-    const nowIso = new Date().toISOString();
     }
+      const nowIso = new Date().toISOString();
     const result = await runQuery(
       'INSERT INTO students (reg_no, full_name, department, created_at, device_id_hash, device_bound_at, device_reset_by_lecturer) VALUES (?, ?, ?, ?, ?, ?, 0)',
       [cleanRegNo, cleanName, cleanDept, nowIso, deviceHash, nowIso]
