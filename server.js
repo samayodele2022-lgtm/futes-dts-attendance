@@ -73,6 +73,28 @@ function verifyToken(token) {
   }
 }
 
+const DEVICE_COOKIE_NAME = 'futes_device';
+
+function getOrCreateDeviceBinding(req, res) {
+  const cookies = parseCookies(req);
+  const existing = verifyToken(cookies[DEVICE_COOKIE_NAME]);
+  if (existing?.did && existing?.didHash) {
+    return { deviceId: existing.did, deviceHash: existing.didHash, isNew: false };
+  }
+  const deviceId = crypto.randomBytes(24).toString('hex');
+  const deviceHash = crypto.createHash('sha256').update(deviceId).digest('hex');
+  const token = signToken({ did: deviceId, didHash: deviceHash, iat: Date.now() });
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  res.cookie(DEVICE_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isHttps,
+    path: '/',
+    maxAge: 180 * 24 * 60 * 60 * 1000,
+  });
+  return { deviceId, deviceHash, isNew: true };
+}
+
 function parseCookies(req) {
   const header = req.headers.cookie || '';
   return Object.fromEntries(
@@ -809,11 +831,27 @@ app.post('/api/attendance', createRateLimiter(60 * 1000, 20), async (req, res) =
       }
     }
 
+    const { deviceHash } = getOrCreateDeviceBinding(req, res);
+    let flagged = 0;
+    let flagReason = null;
+    try {
+      const existingStudent = await queryOne('SELECT reg_no, device_id_hash, device_reset_by_lecturer FROM students WHERE UPPER(reg_no) = ?', [cleanRegNo]);
+      if (existingStudent) {
+        if (!existingStudent.device_id_hash || Number(existingStudent.device_reset_by_lecturer) === 1) {
+          await runQuery('UPDATE students SET device_id_hash = ?, device_bound_at = ?, device_reset_by_lecturer = 0 WHERE UPPER(reg_no) = ?', [deviceHash, new Date().toISOString(), cleanRegNo]);
+        } else if (existingStudent.device_id_hash !== deviceHash) {
+          flagged = 1;
+          flagReason = 'SHARED_DEVICE';
+        }
+      }
+    } catch (bindErr) {
+      console.warn('Device binding check skipped:', bindErr?.message || bindErr);
+    }
     await runQuery(
       `INSERT INTO attendance (
         reg_no, full_name, course, session_type, attendance_date, signed_in_time,
-        device_id, lat, lng, accuracy_m, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        device_id, lat, lng, accuracy_m, created_at, device_id_hash, flag_reason, flagged
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         cleanRegNo,
         cleanName,
@@ -826,6 +864,9 @@ app.post('/api/attendance', createRateLimiter(60 * 1000, 20), async (req, res) =
         studentLng,
         accuracyM,
         nowIso,
+        deviceHash,
+        flagReason,
+        flagged
       ]
     );
 
@@ -1100,6 +1141,23 @@ app.get('/api/attendance/pdf', async (req, res) => {
   }
 });
 
+app.post('/api/students/:regNo/reset-device', async (req, res) => {
+  try {
+    const lecturer = await getAuthenticatedLecturer(req);
+    if (!lecturer) return res.status(401).json({ error: 'Unauthorized.' });
+    const regNo = String(req.params.regNo || '').trim().toUpperCase();
+    if (!regNo) return res.status(400).json({ error: 'Registration number is required.' });
+    await runQuery(
+      'UPDATE students SET device_id_hash = NULL, device_bound_at = NULL, device_reset_by_lecturer = 1 WHERE UPPER(reg_no) = ?',
+      [regNo]
+    );
+    return res.json({ ok: true, reg_no: regNo, message: 'Device binding reset. Next check-in will bind the new device.' });
+  } catch (err) {
+    console.error('Reset device error:', err);
+    return res.status(500).json({ error: 'Database error while resetting device.' });
+  }
+});
+
 async function startServer() {
   await ensureTables();
   try {
@@ -1107,6 +1165,23 @@ async function startServer() {
   } catch (e) {
     if (!String(e?.message || '').toLowerCase().includes('duplicate column')) {
       console.warn('ended_at migration:', e?.message || e);
+    }
+  }
+  const deviceMigrations = [
+    'ALTER TABLE students ADD COLUMN device_id_hash TEXT',
+    'ALTER TABLE students ADD COLUMN device_bound_at TEXT',
+    'ALTER TABLE students ADD COLUMN device_reset_by_lecturer INTEGER DEFAULT 0',
+    'ALTER TABLE attendance ADD COLUMN device_id_hash TEXT',
+    'ALTER TABLE attendance ADD COLUMN flag_reason TEXT',
+    'ALTER TABLE attendance ADD COLUMN flagged INTEGER DEFAULT 0'
+  ];
+  for (const sql of deviceMigrations) {
+    try {
+      await runQuery(sql);
+    } catch (e) {
+      if (!String(e?.message || '').toLowerCase().includes('duplicate column')) {
+        console.warn('device migration:', e?.message || e);
+      }
     }
   }
   app.listen(PORT, '0.0.0.0', () => {
