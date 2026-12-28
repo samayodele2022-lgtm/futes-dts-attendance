@@ -456,6 +456,26 @@ app.get('/api/security-flags', requireLecturer, async (req, res) => {
   );
   return res.json({ flags: rows });
 });
+app.post('/api/lecturer/students/:regNo/reset-device', requireLecturer, async (req, res) => {
+  try {
+    const cleanRegNo = String(req.params.regNo || '').trim().toUpperCase();
+    if (!cleanRegNo) {
+      return res.status(400).json({ error: 'Registration number is required.' });
+    }
+    const existing = await queryOne('SELECT reg_no FROM students WHERE UPPER(reg_no) = ?', [cleanRegNo]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Student not found.' });
+    }
+    await runQuery(
+      'UPDATE students SET device_id_hash = NULL, device_reset_by_lecturer = 1 WHERE UPPER(reg_no) = ?',
+      [cleanRegNo]
+    );
+    return res.json({ ok: true, reg_no: cleanRegNo, message: 'Device binding reset. Student can bind one new phone.' });
+  } catch (err) {
+    console.error('Device reset error:', err);
+    return res.status(500).json({ error: 'Failed to reset device binding.' });
+  }
+});
 
 app.get('/api/config', (req, res) => {
   res.json({
